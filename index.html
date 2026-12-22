@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>WLOC 选点</title>
+<title>改 iPhone 定位 · 选点</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{
   --bg:#f5f5f7; --card:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#e3e3e6;
-  --accent:#0071e3; --ok:#1a9c4b; --warn:#c2410c; --danger:#d92c20;
+  --accent:#0071e3; --warn:#c2410c; --danger:#d92c20;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#000; --card:#1c1c1e; --fg:#f5f5f7; --muted:#98989d; --line:#2c2c2e; --accent:#0a84ff;}
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);
   font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
 #map{height:46vh;min-height:280px;width:100%}
@@ -31,9 +32,6 @@ button.primary{background:var(--accent);color:#fff}
 button.danger{background:var(--danger);color:#fff}
 button:active{opacity:.7}
 .hint{font-size:12px;color:var(--muted);margin-top:8px}
-.pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bg);color:var(--muted)}
-.pill.ok{background:rgba(26,156,75,.14);color:var(--ok)}
-.pill.bad{background:rgba(217,44,32,.12);color:var(--danger)}
 .out{font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);
   word-break:break-all;white-space:pre-wrap;margin-top:10px}
 .layers{position:absolute;top:10px;right:10px;z-index:500;display:flex;gap:4px;
@@ -46,6 +44,9 @@ button:active{opacity:.7}
 .fav span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .fav button{width:auto;flex:none;padding:6px 10px;font-size:12px}
 .dev-pop{font-size:13px;line-height:1.5}
+.notice{background:rgba(194,65,12,.12);color:var(--warn);border-radius:14px;padding:12px 14px;margin:12px 0;font-size:14px}
+.notice a{color:inherit}
+#cmd{color:var(--fg);background:var(--bg);border-radius:10px;padding:10px 12px;user-select:all;-webkit-user-select:all}
 </style>
 </head>
 <body>
@@ -61,34 +62,47 @@ button:active{opacity:.7}
 
 <div class="wrap">
 
+  <div class="notice">旧的小火箭 / Surge / Loon 模块<b>已经失效</b>，请先删除。现在的用法：在这里选好点，复制坐标，粘贴到手机的改定位 App 里（要 iOS 27 以上）。<a href="https://github.com/zxishere/wloc/blob/main/使用教程.md">看教程</a></div>
+
   <div class="card">
-    <h2>目标坐标 <span id="status" class="pill">检测中…</span></h2>
+    <h2>目标坐标</h2>
     <div class="row">
       <input id="lat" placeholder="纬度 latitude" inputmode="decimal">
       <input id="lon" placeholder="经度 longitude" inputmode="decimal">
     </div>
-    <div class="row" style="margin-top:8px">
-      <input id="acc" placeholder="精度(米)" inputmode="numeric" value="25">
-      <input id="rnd" placeholder="扰动半径(米)" inputmode="numeric" value="0">
-    </div>
     <div class="row" style="margin-top:10px">
-      <button class="primary" id="save">储存到设备</button>
+      <button class="primary" id="copyXY">复制坐标</button>
       <button id="star">收藏</button>
     </div>
-    <div class="row" style="margin-top:8px">
-      <button id="query">查询当前</button>
-      <button class="danger" id="clear">恢复真实定位</button>
+    <div class="row" id="gcjRow" style="margin-top:8px" hidden>
+      <button id="copyGcj">位置差几百米？复制另一种坐标</button>
     </div>
-    <div class="out" id="out">点地图选点，或直接填经纬度。</div>
+    <div class="out" id="out"></div>
   </div>
 
   <div class="card">
-    <h2>设备当前定位</h2>
+    <h2>核对：手机认为自己在哪</h2>
     <div class="row">
-      <button id="locate">读取设备定位（并催一次刷新）</button>
+      <button id="locate">读取这台手机的定位</button>
     </div>
-    <div class="out" id="devout">点上面按钮，看 iPhone 此刻认为自己在哪。和目标点差几十米以内 = 已生效。</div>
+    <div class="out" id="devout">改完以后点上面的按钮。和目标点差几十米以内就是改成了。</div>
   </div>
+
+  <details class="card">
+    <summary>有电脑的话：用命令改</summary>
+    <div class="row" style="margin-top:10px">
+      <select id="ios">
+        <option value="17">手机是 iOS 17 或更高</option>
+        <option value="16">手机是 iOS 16 或更低</option>
+      </select>
+    </div>
+    <div class="out" id="cmd"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="copy">复制改定位命令</button>
+      <button class="danger" id="copyClear">复制恢复命令</button>
+    </div>
+    <div class="out" id="cmdOut"></div>
+  </details>
 
   <div class="card">
     <h2>搜索 / 粘贴</h2>
@@ -105,8 +119,7 @@ button:active{opacity:.7}
   </div>
 
   <div class="hint" style="text-align:center">
-    需要先在小火箭里启用 wloc 模块并开启 HTTPS 解密。<br>
-    改完坐标要关开一次定位服务；iOS 26+ 需重启设备清缓存。
+    选的坐标只留在本页，不会上传。只用于自己的设备和开发测试。
   </div>
 </div>
 
@@ -158,15 +171,18 @@ const toWgs=(lat,lon)=>isGcj()?gcj2wgs(lat,lon):[lat,lon];
 const toDisp=(lat,lon)=>isGcj()?wgs2gcj(lat,lon):[lat,lon];
 
 function setFromDisplay(lat,lon){
-  const[w1,w2]=toWgs(lat,lon);
+  // 横拖过 180° 经线时 Leaflet 的经度会超出 ±180：坐标折回来，图钉留在点的地方
+  const p=L.latLng(lat,lon).wrap(),[w1,w2]=toWgs(p.lat,p.lng);
   $('lat').value=w1.toFixed(6); $('lon').value=w2.toFixed(6);
   marker.setLatLng([lat,lon]);
+  drawCmd();
 }
 function setFromWgs(lat,lon,fly){
   $('lat').value=(+lat).toFixed(6); $('lon').value=(+lon).toFixed(6);
   const[d1,d2]=toDisp(+lat,+lon);
   marker.setLatLng([d1,d2]);
   if(fly)map.setView([d1,d2],Math.max(map.getZoom(),15));
+  drawCmd();
 }
 map.on('click',e=>setFromDisplay(e.latlng.lat,e.latlng.lng));
 marker.on('dragend',()=>{const p=marker.getLatLng();setFromDisplay(p.lat,p.lng)});
@@ -179,56 +195,38 @@ document.querySelectorAll('.layers button').forEach(b=>b.onclick=()=>{
   if(Number.isFinite(lat)&&Number.isFinite(lon))setFromWgs(lat,lon,true);
 });
 
-// ---------- device I/O ----------
-const ENDPOINT='https://gs-loc.apple.com/wloc-settings/save';
-const out=(t,cls)=>{$('out').textContent=t; if(cls)$('out').dataset.k=cls};
-function pill(text,cls){const p=$('status');p.textContent=text;p.className='pill'+(cls?' '+cls:'')}
-
-async function call(params){
-  const url=ENDPOINT+'?'+new URLSearchParams(params).toString();
-  const r=await fetch(url,{cache:'no-store'});
-  return r.json();
-}
-async function refresh(quiet){
-  try{
-    const j=await call({action:'query'});
-    if(j.success){
-      pill('模块已生效','ok');
-      out(`当前生效坐标\n纬度 ${j.latitude}\n经度 ${j.longitude}\n精度 ${j.accuracy} m　扰动 ${j.randomRadius??0} m\n更新于 ${j.updatedAt||'—'}`);
-      if(!$('lat').value)setFromWgs(j.latitude,j.longitude,true);
-    }else{
-      pill('模块已生效','ok');
-      out('模块在，但设备里还没有保存过坐标。');
-    }
-  }catch(e){
-    pill('模块未生效','bad');
-    if(!quiet)out('连不上模块。请确认：小火箭代理已开启、wloc 模块已启用、HTTPS 解密已打开且证书已信任。');
-  }
-}
-$('save').onclick=async()=>{
+// ---------- 复制坐标 / 生成电脑命令 ----------
+const out=(t,id='out')=>{$(id).textContent=t};
+const valid=(lat,lon)=>Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
+const BAD='坐标超出范围。要先写纬度、后写经度，例如 35.6586,139.7454。';
+const tool=()=>$('ios').value==='16'?'pymobiledevice3 developer simulate-location':'pymobiledevice3 developer dvt simulate-location';
+function target(){
   const lat=parseFloat($('lat').value),lon=parseFloat($('lon').value);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon))return out('先选一个位置。');
-  out('写入中…');
-  try{
-    const j=await call({action:'save',lat,lon,acc:parseInt($('acc').value||'25',10),randomRadius:parseFloat($('rnd').value||'0')});
-    if(j.success){pill('模块已生效','ok');
-      out(`已写入设备\n纬度 ${j.latitude}\n经度 ${j.longitude}\n精度 ${j.accuracy} m　扰动 ${j.randomRadius??0} m\n\n接下来：关掉定位服务等 10 秒再打开（iOS 26+ 需重启设备）。`);}
-    else out('写入失败：'+(j.error||'未知错误'));
-  }catch(e){pill('模块未生效','bad');out('写入失败，模块没拦到请求。检查代理开关 / 模块启用 / HTTPS 解密 / 证书信任。')}
-};
-$('query').onclick=()=>refresh(false);
-$('clear').onclick=async()=>{
-  out('清除中…');
-  try{const j=await call({action:'clear'});
-    out(j.success?'已清除保存的坐标。关开一次定位服务即可回到真实位置（iOS 26+ 需重启）。':'清除失败：'+(j.error||''))}
-  catch(e){out('清除失败，模块没拦到请求。')}
-};
+  return valid(lat,lon)?[lat,lon]:null;
+}
+const need=()=>[$('lat').value,$('lon').value].every(v=>Number.isFinite(parseFloat(v)))?BAD:'先选一个位置。';
+function drawCmd(){
+  const t=target();
+  $('cmd').textContent=t?`${tool()} set -- ${t[0]} ${t[1]}`:'先在上面选一个位置，这里会出现要运行的命令。';
+  $('gcjRow').hidden=!t||outOfChina(t[0],t[1]);
+}
+async function copy(text,done,id){
+  try{await navigator.clipboard.writeText(text);out(done,id)}
+  catch(e){out('浏览器不让自动复制，请长按下面这行拷贝：\n'+text,id)}
+}
+const xy=p=>`${+p[0].toFixed(6)}, ${+p[1].toFixed(6)}`;
+$('copyXY').onclick=()=>{const t=target();return t?copy(xy(t),'已复制 '+xy(t)+'\n打开改定位的 App，粘贴到搜索框里。'):out(need())};
+$('copyGcj').onclick=()=>{const t=target();if(!t)return out(need());const g=wgs2gcj(t[0],t[1]);return copy(xy(g),'已复制 '+xy(g)+'（国内地图用的坐标）\n刚才的位置偏了几百米，就用这个再试一次。')};
+$('copy').onclick=()=>target()?copy($('cmd').textContent,'已复制。粘贴到电脑的终端里运行'+($('ios').value==='16'?'。':'，窗口先别关。'),'cmdOut'):out(need(),'cmdOut');
+$('copyClear').onclick=()=>copy(tool()+' clear','已复制恢复命令，在电脑的终端里运行就回到真实位置。','cmdOut');
+$('ios').onchange=drawCmd;
+$('lat').oninput=$('lon').oninput=()=>{const t=target();if(t)marker.setLatLng(toDisp(t[0],t[1]));drawCmd()};
 
 // ---------- search ----------
 $('go').onclick=async()=>{
   const q=$('q').value.trim(); if(!q)return;
   const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
-  if(m){setFromWgs(parseFloat(m[1]),parseFloat(m[2]),true);return out('已定位到输入的坐标。')}
+  if(m){const la=parseFloat(m[1]),lo=parseFloat(m[2]);if(!valid(la,lo))return out(BAD);setFromWgs(la,lo,true);return out('已定位到输入的坐标。')}
   out('搜索中…');
   try{
     const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
@@ -252,17 +250,17 @@ function drawFavs(){
     const d=document.createElement('div');d.className='fav';
     const s=document.createElement('span');s.textContent=`${f.name} (${(+f.lat).toFixed(4)}, ${(+f.lon).toFixed(4)})`;
     const b1=document.createElement('button');b1.textContent='用';
-    b1.onclick=()=>{setFromWgs(f.lat,f.lon,true);$('acc').value=f.acc||25};
+    b1.onclick=()=>setFromWgs(f.lat,f.lon,true);
     const b2=document.createElement('button');b2.textContent='删';
     b2.onclick=()=>{const l=load();l.splice(i,1);store(l);drawFavs()};
     d.append(s,b1,b2);box.appendChild(d);
   });
 }
 $('star').onclick=()=>{
-  const lat=parseFloat($('lat').value),lon=parseFloat($('lon').value);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon))return out('先选一个位置。');
+  const t=target();if(!t)return out(need());
+  const[lat,lon]=t;
   const name=prompt('收藏名称','')||`${lat.toFixed(4)},${lon.toFixed(4)}`;
-  const l=load();l.unshift({name,lat,lon,acc:parseInt($('acc').value||'25',10)});store(l);drawFavs();
+  const l=load();l.unshift({name,lat,lon});store(l);drawFavs();
 };
 
 // ---------- 设备当前定位 ----------
@@ -289,9 +287,9 @@ $('locate').onclick=()=>{
     if(Number.isFinite(tl)&&Number.isFinite(tn)){
       const d=haversine(dl,dn,tl,tn);
       msg+='\n\n与目标点相距 '+fmtDist(d);
-      if(d<=Math.max(150,da*2))msg+='\n✅ 已生效';
-      else if(d<2000)msg+='\n⚠️ 接近但有偏差，可能是 GPS 在起作用，室内再试';
-      else msg+='\n❌ 未生效。去「设置 → 隐私与安全性 → 定位服务」关 10 秒再开；iOS 26+ 需重启设备。';
+      if(d<=Math.max(150,da*2))msg+='\n✅ 已改成';
+      else if(d<2000)msg+='\n⚠️ 接近但有偏差。以地图 App 里看到的为准；真偏了，国内的点可以用上面的「复制另一种坐标」再改一次';
+      else msg+='\n❌ 还没改成。确认 App 里已经开始模拟（用电脑的看命令有没有报错），再点一次。';
       const grp=L.featureGroup([marker,devMarker]);
       map.fitBounds(grp.getBounds().pad(0.4),{maxZoom:16});
     }else{
@@ -305,27 +303,23 @@ $('locate').onclick=()=>{
   },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 };
 
-// ---------- URL 参数（供外部链接调用）----------
-// 例: /?lat=35.6586&lon=139.7454        仅定位到该点，手动点「储存到设备」
-//     /?lat=..&lon=..&auto=1            定位并自动写入设备
-//     /?lat=..&lon=..&gcj=1&auto=1      输入为 GCJ-02（高德/国内苹果地图），先转 WGS-84 再写入
-//     /?action=clear                    清除坐标（恢复真实定位）
-(async()=>{
+// ---------- URL 参数 ----------
+// 例: /?lat=35.6586&lon=139.7454   定位到该点并生成命令
+//     /?lat=..&lon=..&gcj=1        输入为 GCJ-02（高德 / 国内苹果地图），先转 WGS-84
+//     /?lat=..&lon=..&ios=16       生成 iOS 16 及以下的命令
+(()=>{
   const q=new URLSearchParams(location.search);
   const la=parseFloat(q.get('lat')||q.get('latitude')), lo=parseFloat(q.get('lon')||q.get('lng')||q.get('longitude'));
-  if(q.get('acc'))$('acc').value=q.get('acc');
-  if(q.get('action')==='clear'){ $('clear').click(); return; }
-  if(Number.isFinite(la)&&Number.isFinite(lo)){
-    let lat=la,lon=lo;
-    if(q.get('gcj')==='1'){ [lat,lon]=gcj2wgs(la,lo); }
+  if(q.get('ios')&&parseInt(q.get('ios'),10)<17)$('ios').value='16';
+  if(q.get('auto')==='1'||q.get('action'))out('旧的快捷指令已经不能直接改定位了。请点「复制坐标」，粘贴到改定位的 App 里。');
+  if(valid(la,lo)){
+    const[lat,lon]=q.get('gcj')==='1'?gcj2wgs(la,lo):[la,lo];
     setFromWgs(lat,lon,true);
-    if(q.get('auto')==='1'){ await new Promise(r=>setTimeout(r,300)); $('save').click(); }
-    else out('已从链接载入坐标，确认后点「储存到设备」。');
-  }
+  }else if(Number.isFinite(la)&&Number.isFinite(lo))out(BAD);
 })();
 
 drawFavs();
-refresh(true);
+drawCmd();
 </script>
 </body>
 </html>
